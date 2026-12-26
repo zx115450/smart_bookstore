@@ -3,9 +3,10 @@ package com.zx.media.client;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Lite VOD 媒资客户端配置（书城只经 Client 调媒资，不直连媒资库）。
+ * Lite VOD 媒资 SDK 配置（书城只经 Client 调媒资，不直连媒资库）。
  * <p>
- * {@code BOOKSTORE_MEDIA_TOKEN} 须与 vod-api 的 {@code VOD_INTERNAL_TOKEN} 一致。
+ * {@code app-id} 须与 vod-api YAML {@code vod.internal.apps} 的键一致；
+ * {@code internal-token} 须与该 app 在媒资侧登记的 Token 一致。
  */
 @ConfigurationProperties(prefix = "bookstore.media.lite-vod")
 public class LiteMediaProperties {
@@ -18,6 +19,9 @@ public class LiteMediaProperties {
 
     /** vod-api 根地址，如 http://127.0.0.1:8080 */
     private String baseUrl = "http://127.0.0.1:8080";
+
+    /** 调用方 appId，对应请求头 X-App-Id，由 YAML 管理。 */
+    private String appId = "bookstore";
 
     /** 内部接口 Token，对应请求头 X-Internal-Token */
     private String internalToken = "";
@@ -51,6 +55,14 @@ public class LiteMediaProperties {
 
     public void setBaseUrl(String baseUrl) {
         this.baseUrl = baseUrl;
+    }
+
+    public String getAppId() {
+        return appId;
+    }
+
+    public void setAppId(String appId) {
+        this.appId = appId;
     }
 
     public String getInternalToken() {

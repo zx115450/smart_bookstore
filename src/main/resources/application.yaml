@@ -246,14 +246,16 @@ bookstore:
       user-capacity: 2
       user-refill-per-second: 1
       key-ttl-seconds: 7200
-  # Lite VOD：书城只经 Client 调媒资；mock=true 不连 8080
-  # BOOKSTORE_MEDIA_TOKEN 须与 VOD_INTERNAL_TOKEN 一致
+  # Lite VOD：书城只经 SDK 调媒资；mock=true 不连 8080
+  # app-id 须与 vod-api YAML vod.internal.apps 的键一致
+  # Token 优先 VOD_APP_BOOKSTORE_TOKEN，兼容旧 BOOKSTORE_MEDIA_TOKEN
   media:
     lite-vod:
       enabled: true
       mock: true
       base-url: ${BOOKSTORE_MEDIA_BASE_URL:http://127.0.0.1:8080}
-      internal-token: ${BOOKSTORE_MEDIA_TOKEN:}
+      app-id: ${BOOKSTORE_MEDIA_APP_ID:bookstore}
+      internal-token: ${VOD_APP_BOOKSTORE_TOKEN:${BOOKSTORE_MEDIA_TOKEN:}}
       connect-timeout-ms: 3000
       read-timeout-ms: 10000
     default-preview-seconds: 300

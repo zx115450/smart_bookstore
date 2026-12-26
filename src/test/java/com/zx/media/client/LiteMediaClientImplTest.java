@@ -41,6 +41,7 @@ class LiteMediaClientImplTest {
         properties.setEnabled(true);
         properties.setMock(false);
         properties.setBaseUrl("http://vod.test");
+        properties.setAppId("bookstore");
         properties.setInternalToken("secret-token");
         properties.setObjectUrlTtlSeconds(60);
 
@@ -54,6 +55,7 @@ class LiteMediaClientImplTest {
         server.expect(requestTo("http://vod.test/internal/medias/upload-signature?assetType=DOCUMENT"))
                 .andExpect(method(HttpMethod.GET))
                 .andExpect(header(LiteMediaClientImpl.INTERNAL_TOKEN_HEADER, "secret-token"))
+                .andExpect(header(LiteMediaClientImpl.APP_ID_HEADER, "bookstore"))
                 .andRespond(withSuccess("""
                         {"fileId":"doc-1","uploadUrl":"http://minio/put","objectKey":"raw/doc-1/source.bin","expireAt":1710000000}
                         """, MediaType.APPLICATION_JSON));
@@ -69,6 +71,7 @@ class LiteMediaClientImplTest {
     void createUploadSignature_shouldMap401ToMediaUnavailable() {
         server.expect(requestTo("http://vod.test/internal/medias/upload-signature?assetType=DOCUMENT"))
                 .andExpect(header(LiteMediaClientImpl.INTERNAL_TOKEN_HEADER, "secret-token"))
+                .andExpect(header(LiteMediaClientImpl.APP_ID_HEADER, "bookstore"))
                 .andRespond(withStatus(UNAUTHORIZED));
 
         ReaderException ex = assertThrows(ReaderException.class,
@@ -84,6 +87,7 @@ class LiteMediaClientImplTest {
         server.expect(requestTo("http://vod.test/internal/medias/upload-signature/multipart"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header(LiteMediaClientImpl.INTERNAL_TOKEN_HEADER, "secret-token"))
+                .andExpect(header(LiteMediaClientImpl.APP_ID_HEADER, "bookstore"))
                 .andRespond(withSuccess("""
                         {"fileId":"doc-m","objectKey":"raw/doc-m/source.bin","uploadId":"uid-1",
                          "partSize":10485760,"partCount":2,
@@ -105,6 +109,7 @@ class LiteMediaClientImplTest {
         server.expect(requestTo("http://vod.test/internal/medias/uploads/doc-m/complete"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header(LiteMediaClientImpl.INTERNAL_TOKEN_HEADER, "secret-token"))
+                .andExpect(header(LiteMediaClientImpl.APP_ID_HEADER, "bookstore"))
                 .andRespond(withSuccess());
 
         client.completeMultipart("doc-m",
@@ -117,6 +122,7 @@ class LiteMediaClientImplTest {
         server.expect(requestTo("http://vod.test/internal/medias/uploads/doc-m/abort"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header(LiteMediaClientImpl.INTERNAL_TOKEN_HEADER, "secret-token"))
+                .andExpect(header(LiteMediaClientImpl.APP_ID_HEADER, "bookstore"))
                 .andRespond(withSuccess());
 
         client.abortMultipart("doc-m", new AbortMultipartRequest("uid-1"));
@@ -128,6 +134,7 @@ class LiteMediaClientImplTest {
         server.expect(requestTo("http://vod.test/internal/medias"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header(LiteMediaClientImpl.INTERNAL_TOKEN_HEADER, "secret-token"))
+                .andExpect(header(LiteMediaClientImpl.APP_ID_HEADER, "bookstore"))
                 .andRespond(withSuccess("""
                         {"fileId":"doc-1","assetType":"DOCUMENT","filename":"a.md","status":"PROCESSING","statusText":"处理中"}
                         """, MediaType.APPLICATION_JSON));
@@ -142,6 +149,7 @@ class LiteMediaClientImplTest {
         server.expect(requestTo("http://vod.test/internal/medias/mock-c-1/object-url?ttl=60"))
                 .andExpect(method(HttpMethod.GET))
                 .andExpect(header(LiteMediaClientImpl.INTERNAL_TOKEN_HEADER, "secret-token"))
+                .andExpect(header(LiteMediaClientImpl.APP_ID_HEADER, "bookstore"))
                 .andRespond(withSuccess("""
                         {"fileId":"mock-c-1","objectUrl":"http://vod.test/minio/chap-1","objectKey":"chap/x/001.md","assetType":"CHAPTER","expireAt":1710000000}
                         """, MediaType.APPLICATION_JSON));
@@ -155,9 +163,11 @@ class LiteMediaClientImplTest {
     }
 
     @Test
-    void listChapters_shouldCallPublicVod() {
-        server.expect(requestTo("http://vod.test/vod/medias/doc-1/chapters"))
+    void listChapters_shouldCallInternalWithToken() {
+        server.expect(requestTo("http://vod.test/internal/medias/doc-1/chapters"))
                 .andExpect(method(HttpMethod.GET))
+                .andExpect(header(LiteMediaClientImpl.INTERNAL_TOKEN_HEADER, "secret-token"))
+                .andExpect(header(LiteMediaClientImpl.APP_ID_HEADER, "bookstore"))
                 .andRespond(withSuccess("""
                         {"sourceFileId":"doc-1","chapters":[{"chapterNo":1,"title":"A","fileId":"c1","wordCount":10,"assetType":"CHAPTER"}]}
                         """, MediaType.APPLICATION_JSON));
@@ -173,6 +183,7 @@ class LiteMediaClientImplTest {
         server.expect(requestTo("http://vod.test/internal/medias/vid-1/play-url?preview=true"))
                 .andExpect(method(HttpMethod.GET))
                 .andExpect(header(LiteMediaClientImpl.INTERNAL_TOKEN_HEADER, "secret-token"))
+                .andExpect(header(LiteMediaClientImpl.APP_ID_HEADER, "bookstore"))
                 .andRespond(withSuccess("""
                         {"fileId":"vid-1","playUrl":"http://cdn/hls/vid-1/index.m3u8?e=1&exper=300&sign=abc","signature":"abc","expireAt":1710000000}
                         """, MediaType.APPLICATION_JSON));

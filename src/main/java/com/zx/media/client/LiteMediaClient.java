@@ -13,8 +13,8 @@ import com.zx.media.client.dto.UploadSignature;
 /**
  * 书城 ↔ Lite VOD 媒资客户端。
  * <p>
- * 生产路径：upload / multipart / commit / object-url / play-url 走 {@code /internal/medias/**} + {@code X-Internal-Token}；
- * 元数据（详情 / 章目录）走公开 {@code /vod/**}（书城侧先完成用户鉴权）。
+ * 生产路径：upload / multipart / commit / object-url / play-url / 详情 / 章目录
+ * 一律走 {@code /internal/medias/**} + {@code X-Internal-Token} + YAML 中的 {@code X-App-Id}。
  */
 public interface LiteMediaClient {
 

@@ -11,6 +11,7 @@ import com.zx.media.client.dto.ObjectUrlResponse;
 import com.zx.media.client.dto.PlaySignature;
 import com.zx.media.client.dto.UploadSignature;
 import com.zx.reader.ReaderException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
@@ -23,12 +24,13 @@ import java.nio.charset.StandardCharsets;
 /**
  * 真实媒资 HTTP 客户端。
  * <p>
- * upload / commit / object-url / play-url → {@code /internal/medias/**} + {@code X-Internal-Token}；
- * listChapters / getMedia → {@code /vod/**}。
+ * 生产路径一律走 {@code /internal/medias/**} + {@code X-Internal-Token} + {@code X-App-Id}。
+ * {@code appId} 来自 YAML {@code bookstore.media.lite-vod.app-id}。
  */
 public class LiteMediaClientImpl implements LiteMediaClient {
 
     public static final String INTERNAL_TOKEN_HEADER = "X-Internal-Token";
+    public static final String APP_ID_HEADER = "X-App-Id";
 
     private final RestClient restClient;
     private final LiteMediaProperties properties;
@@ -49,7 +51,7 @@ public class LiteMediaClientImpl implements LiteMediaClient {
         try {
             return restClient.post()
                     .uri("/internal/medias/upload-signature/multipart")
-                    .header(INTERNAL_TOKEN_HEADER, token())
+                    .headers(this::applyCaller)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(request)
                     .retrieve()
@@ -72,7 +74,7 @@ public class LiteMediaClientImpl implements LiteMediaClient {
         try {
             restClient.post()
                     .uri("/internal/medias/uploads/{fileId}/complete", fileId)
-                    .header(INTERNAL_TOKEN_HEADER, token())
+                    .headers(this::applyCaller)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(request)
                     .retrieve()
@@ -92,7 +94,7 @@ public class LiteMediaClientImpl implements LiteMediaClient {
         try {
             restClient.post()
                     .uri("/internal/medias/uploads/{fileId}/abort", fileId)
-                    .header(INTERNAL_TOKEN_HEADER, token())
+                    .headers(this::applyCaller)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(request)
                     .retrieve()
@@ -112,7 +114,7 @@ public class LiteMediaClientImpl implements LiteMediaClient {
         try {
             return restClient.post()
                     .uri("/internal/medias")
-                    .header(INTERNAL_TOKEN_HEADER, token())
+                    .headers(this::applyCaller)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(request)
                     .retrieve()
@@ -131,7 +133,8 @@ public class LiteMediaClientImpl implements LiteMediaClient {
     public ChaptersResult listChapters(String sourceFileId) {
         try {
             return restClient.get()
-                    .uri("/vod/medias/{id}/chapters", sourceFileId)
+                    .uri("/internal/medias/{id}/chapters", sourceFileId)
+                    .headers(this::applyCaller)
                     .retrieve()
                     .onStatus(HttpStatusCode::isError, (req, res) -> {
                         throw mapHttpError(res.getStatusCode().value(), "拉取章目录失败");
@@ -148,7 +151,8 @@ public class LiteMediaClientImpl implements LiteMediaClient {
     public MediaInfo getMedia(String fileId) {
         try {
             return restClient.get()
-                    .uri("/vod/medias/{id}", fileId)
+                    .uri("/internal/medias/{id}", fileId)
+                    .headers(this::applyCaller)
                     .retrieve()
                     .onStatus(status -> status.value() == 404, (req, res) -> {
                         throw ReaderException.chapterNotReady("媒资不存在: " + fileId);
@@ -200,7 +204,7 @@ public class LiteMediaClientImpl implements LiteMediaClient {
                             .path("/internal/medias/{id}/play-url")
                             .queryParam("preview", preview)
                             .build(fileId))
-                    .header(INTERNAL_TOKEN_HEADER, token())
+                    .headers(this::applyCaller)
                     .retrieve()
                     .onStatus(HttpStatusCode::isError, (req, res) -> {
                         throw mapHttpError(res.getStatusCode().value(), "播放签名失败");
@@ -220,7 +224,7 @@ public class LiteMediaClientImpl implements LiteMediaClient {
                             .path("/internal/medias/{id}/object-url")
                             .queryParam("ttl", properties.getObjectUrlTtlSeconds())
                             .build(fileId))
-                    .header(INTERNAL_TOKEN_HEADER, token())
+                    .headers(this::applyCaller)
                     .retrieve()
                     .onStatus(status -> status.value() == 404, (req, res) -> {
                         throw ReaderException.chapterNotReady("媒资不存在: " + fileId);
@@ -243,7 +247,7 @@ public class LiteMediaClientImpl implements LiteMediaClient {
                             .path(path)
                             .queryParam("assetType", assetType)
                             .build())
-                    .header(INTERNAL_TOKEN_HEADER, token())
+                    .headers(this::applyCaller)
                     .retrieve()
                     .onStatus(HttpStatusCode::isError, (req, res) -> {
                         throw mapHttpError(res.getStatusCode().value(), "申请上传凭证失败");
@@ -256,9 +260,22 @@ public class LiteMediaClientImpl implements LiteMediaClient {
         }
     }
 
+    private void applyCaller(HttpHeaders headers) {
+        headers.set(INTERNAL_TOKEN_HEADER, token());
+        String appId = appId();
+        if (!appId.isBlank()) {
+            headers.set(APP_ID_HEADER, appId);
+        }
+    }
+
     private String token() {
         String token = properties.getInternalToken();
         return token == null ? "" : token;
+    }
+
+    private String appId() {
+        String appId = properties.getAppId();
+        return appId == null ? "" : appId.trim();
     }
 
     private static ReaderException mapHttpError(int status, String action) {
